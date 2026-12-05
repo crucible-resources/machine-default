@@ -40,8 +40,12 @@ This fails if the staged images do not match the pinned release.
 
 ```sh
 ./scripts/stage.sh ../../cruxd
-crux pack
+crux build
 crux push
 ```
 
-`stage.sh` takes the path to a cruxd checkout and needs Go to build it.
+`stage.sh` takes the path to a cruxd checkout and needs Go to build it. It
+builds cruxd from the revision `agent` names in `crucible.yaml`, in a fresh
+clone, so local changes never reach the machine. `crux build` refuses agents
+built from any other revision. To ship a newer cruxd, set `agent` to its full
+commit hash and stage again.

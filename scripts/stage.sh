@@ -22,15 +22,28 @@ fi
 
 ./scripts/verify.sh
 
-# cruxd ships with the machine; file names use the same architecture names as
-# the disk images so the local backend can pick the one matching the VM.
-TAG="$(git -C "$CRUXD_DIR" describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
-COMMIT="$(git -C "$CRUXD_DIR" rev-parse --short HEAD)"
+# cruxd ships with the machine, built from the revision crucible.yaml names, in
+# a fresh clone of the checkout so local changes never reach the machine. A
+# worktree would not do: Go records the revision only when .git is a directory.
+# File names use the same architecture names as the disk images so the local
+# backend can pick the one matching the VM.
+REVISION="$(sed -n 's/^agent: *"\{0,1\}\([0-9a-f]*\)"\{0,1\} *$/\1/p' crucible.yaml)"
+if [[ -z "$REVISION" ]]; then
+  echo "crucible.yaml names no agent" >&2
+  exit 1
+fi
+CLONE="$(mktemp -d)"
+trap 'rm -rf "$CLONE"' EXIT
+git clone --quiet "$CRUXD_DIR" "$CLONE"
+git -C "$CLONE" checkout --quiet --detach "$REVISION"
+
+TAG="$(git -C "$CLONE" describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
+COMMIT="$(git -C "$CLONE" rev-parse --short HEAD)"
 PKG="github.com/cruciblehq/cruxd/cmd/cruxd/internal"
 LDFLAGS="-X $PKG.version=$TAG -X $PKG.gitCommit=$COMMIT -X $PKG.stage=machine"
 
 for pair in aarch64:arm64 x86_64:amd64; do
   arch="${pair%%:*}"
   goarch="${pair##*:}"
-  (cd "$CRUXD_DIR" && CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" go build -ldflags "$LDFLAGS" -o "$BUILD_DIR/cruxd-$arch" ./cmd/cruxd)
+  (cd "$CLONE" && GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" go build -ldflags "$LDFLAGS" -o "$BUILD_DIR/cruxd-$arch" ./cmd/cruxd)
 done
