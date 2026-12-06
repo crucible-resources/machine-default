@@ -4,6 +4,6 @@ resource:
   type: machine
   name: crucible/machine-default
   description: Default Crucible machine image resource (Ubuntu 24.04 LTS).
-  version: 0.6.0
+  version: 0.6.1
 
-agent: "4a57508bd6d4dbab49572ba41fb656d0afb63cbe"
+agent: "f961f8a947f026821098f3b5b481cc73939d4ef9"
