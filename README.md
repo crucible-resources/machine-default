@@ -28,7 +28,14 @@ images, pinned to an immutable release build:
 - containerd, installed from the Ubuntu archive;
 - cruxd and cruxw in `/usr/local/bin`, built from the revision `agent` names
   in `crucible.yaml`;
-- a `cruxd.service` unit, enabled, that starts cruxd once containerd runs.
+- a `cruxd.service` unit, enabled, that starts cruxd once containerd runs;
+- a `cruxd.socket` unit, enabled, that holds port 2789 from early in boot
+  and hands it to cruxd, so connections made while cruxd starts wait for it
+  instead of being refused;
+- empty `/etc/subuid` and `/etc/subgid`, and `SUB_UID_COUNT 0` and
+  `SUB_GID_COUNT 0` in `/etc/login.defs`, so no user gets subordinate IDs.
+  cruxd assigns every user and group ID from 65536 up, and refuses to start
+  when a user, group, or subordinate ID range of the instance reaches them.
 
 cruxd reads its enrollment data from `/etc/crucible/user-data`. crux passes
 that data to the instance as user data when it creates the instance, so the

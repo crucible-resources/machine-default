@@ -50,12 +50,24 @@ LDFLAGS="-X main.version=$TAG -X main.gitCommit=$COMMIT -X main.stage=machine"
 
 # cruxd starts at boot, once containerd runs. It reads the enrollment data that
 # crux passes to the instance as user data, at the path the local provider
-# writes it to.
+# writes it to. systemd holds the port of cruxd from early in boot and hands
+# it to cruxd, so connections made while cruxd starts wait for it.
+cat >"$WORK/cruxd.socket" <<'EOF'
+[Unit]
+Description=Crucible agent socket
+
+[Socket]
+ListenStream=2789
+
+[Install]
+WantedBy=sockets.target
+EOF
+
 cat >"$WORK/cruxd.service" <<'EOF'
 [Unit]
 Description=Crucible agent
-Requires=containerd.service
-After=containerd.service network-online.target cloud-final.service
+Requires=containerd.service cruxd.socket
+After=containerd.service cruxd.socket network-online.target cloud-final.service
 Wants=network-online.target
 
 [Service]
@@ -93,8 +105,13 @@ for pair in aarch64:arm64 x86_64:amd64; do
         --upload /work/$arch/cruxw:/usr/local/bin/cruxw \
         --chmod 0755:/usr/local/bin/cruxd \
         --chmod 0755:/usr/local/bin/cruxw \
+        --upload /work/cruxd.socket:/etc/systemd/system/cruxd.socket \
         --upload /work/cruxd.service:/etc/systemd/system/cruxd.service \
-        --run-command 'systemctl enable containerd.service cruxd.service'
+        --truncate /etc/subuid \
+        --truncate /etc/subgid \
+        --append-line '/etc/login.defs:SUB_UID_COUNT 0' \
+        --append-line '/etc/login.defs:SUB_GID_COUNT 0' \
+        --run-command 'systemctl enable containerd.service cruxd.socket cruxd.service'
     "
 
   mv "$WORK/$arch/disk.qcow2" "$BUILD_DIR/$arch.qcow2"
