@@ -6,4 +6,4 @@ resource:
   description: Default Crucible machine image resource (Ubuntu 24.04 LTS).
   version: 0.7.0
 
-agent: "1969f5caa94e5136b49f3b272ea5580cc89c1863"
+agent: "cd34e69b53bdc491f1f154fba4f612f54ce735fe"
