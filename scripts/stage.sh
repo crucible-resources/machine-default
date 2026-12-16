@@ -82,7 +82,11 @@ EOF
 # Each image is customized in a container of its own architecture, so the
 # libguestfs appliance runs the same architecture as the image and can run its
 # package manager. An image of another architecture than the host runs under
-# emulation, which is slow.
+# emulation, which is slow. The container downloads containerd and what it
+# needs from the Ubuntu archive of the same release, and the appliance installs
+# them with no network, so the image is built from nothing but these files.
+# build/ starts empty, since crux packs all of it.
+rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"
 for pair in aarch64:arm64 x86_64:amd64; do
   arch="${pair%%:*}"
@@ -99,8 +103,14 @@ for pair in aarch64:arm64 x86_64:amd64; do
     bash -euo pipefail -c "
       apt-get update -qq
       DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libguestfs-tools linux-image-generic >/dev/null
+      mkdir -p /work/$arch/debs/partial
+      apt-get install -y -qq --download-only -o Dir::Cache::archives=/work/$arch/debs containerd >/dev/null
+      rmdir /work/$arch/debs/partial
       virt-customize -a /work/$arch/disk.qcow2 \
-        --install containerd \
+        --no-network \
+        --copy-in /work/$arch/debs:/var/tmp \
+        --run-command 'dpkg -i /var/tmp/debs/*.deb' \
+        --delete /var/tmp/debs \
         --upload /work/$arch/cruxd:/usr/local/bin/cruxd \
         --upload /work/$arch/cruxw:/usr/local/bin/cruxw \
         --chmod 0755:/usr/local/bin/cruxd \

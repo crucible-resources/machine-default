@@ -25,7 +25,8 @@ images, pinned to an immutable release build:
 
 `stage.sh` customizes a copy of each base image with `virt-customize`:
 
-- containerd, installed from the Ubuntu archive;
+- containerd, downloaded from the Ubuntu archive and installed in the image
+  with no network;
 - cruxd and cruxw in `/usr/local/bin`, built from the revision `agent` names
   in `crucible.yaml`;
 - a `cruxd.service` unit, enabled, that starts cruxd once containerd runs;
