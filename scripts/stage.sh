@@ -48,9 +48,12 @@ TAG="$(git -C "$CLONE" describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || 
 COMMIT="$(git -C "$CLONE" rev-parse --short HEAD)"
 LDFLAGS="-X main.version=$TAG -X main.gitCommit=$COMMIT -X main.stage=machine"
 
-# cruxd starts at boot, once containerd runs. It reads the enrollment data that
-# crux passes to the instance as user data, at the path the local provider
-# writes it to. systemd holds the port of cruxd from early in boot and hands
+# cruxd starts at boot, once containerd runs and cloud-init has written the
+# enrollment data that crux passes to the instance as user data, at the path
+# the local provider writes it to. cloud-final runs after multi-user.target, so
+# cruxd is wanted by cloud-init.target, which is reached after it; wanted by
+# multi-user.target, it would form an ordering cycle that systemd breaks by not
+# starting cruxd. systemd holds the port of cruxd from early in boot and hands
 # it to cruxd, so connections made while cruxd starts wait for it.
 cat >"$WORK/cruxd.socket" <<'EOF'
 [Unit]
@@ -76,7 +79,7 @@ Restart=always
 RestartSec=1
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=cloud-init.target
 EOF
 
 # Each image is customized in a container of its own architecture, so the
